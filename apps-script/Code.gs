@@ -77,13 +77,30 @@ function drawPairs() {
   const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const reg = ss.getSheetByName(SHEET_NAME);
-  const all = reg.getLastRow() > 1 ? reg.getRange(2, 1, reg.getLastRow() - 1, 15).getDisplayValues() : [];
+  const n = reg.getLastRow() - 1;
+  const all = n > 0 ? reg.getRange(2, 1, n, 15).getDisplayValues() : [];
+  const confirmed = n > 0 ? reg.getRange(2, 16, n, 1).getValues().map((x) => x[0] === true) : [];
 
   // Повторні реєстрації однієї дитини: лишаємо останню.
   const byKey = new Map();
-  all.filter((r) => String(r[1]).trim()).forEach((r) => byKey.set(norm_(r[1]) + '|' + norm_(r[2]), r));
-  const people = Array.from(byKey.values());
-  if (people.length < 2) { ui.alert('Для жеребкування потрібно щонайменше 2 учасники.'); return; }
+  all.forEach((r, i) => {
+    if (String(r[1]).trim()) byKey.set(norm_(r[1]) + '|' + norm_(r[2]), { row: r, ok: confirmed[i] });
+  });
+  const entries = Array.from(byKey.values());
+  // У жеребкуванні беруть участь лише ті, чию участь підтвердили батьки (галочка в колонці P).
+  const people = entries.filter((x) => x.ok).map((x) => x.row);
+  const unconfirmed = entries.filter((x) => !x.ok).map((x) => x.row[1]);
+  if (people.length < 2) {
+    ui.alert('Для жеребкування потрібно щонайменше 2 учасники з галочкою «Підтверджено батьками».'
+      + (unconfirmed.length ? '\n\nЩе не підтверджено: ' + unconfirmed.join(', ') + '.' : ''));
+    return;
+  }
+  if (unconfirmed.length) {
+    const go = ui.alert('Не всі учасники підтверджені',
+      'Без галочки «Підтверджено батьками» (не потраплять у жеребкування): ' + unconfirmed.join(', ')
+      + '.\n\nПровести жеребкування лише для підтверджених?', ui.ButtonSet.YES_NO);
+    if (go !== ui.Button.YES) return;
+  }
 
   let pairs = ss.getSheetByName(PAIRS_SHEET);
   if (pairs && pairs.getLastRow() > 1) {
