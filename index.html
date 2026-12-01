@@ -132,6 +132,43 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 </div>
 </section>
 
+<section id="ward" style="max-width: 1120px; margin: 0 auto; padding: 96px 24px 0; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: clamp(28px, 4vw, 46px)">Мій підопічний</h2>
+<p style="margin: 0; max-width: 720px; color: #D6E3DA">Після жеребкування 9–10 грудня батьки отримають особистий код Санти. Введи його тут, щоб дізнатися, кому готуєш подарунок.</p>
+</div>
+<form id="ward-form" style="background: #FBF3E4; color: #1F2A24; border-radius: 20px; padding: 24px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px">
+<label class="lb" style="flex: 1 1 260px">Код Санти<input id="ward-code" class="fld" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Наприклад: K7P2QX" style="font-size: 22px; letter-spacing: 0.18em; text-transform: uppercase"></label>
+<button type="submit" id="ward-btn" style="min-height: 52px; padding: 0 28px; border: none; border-radius: 999px; background: #C8431F; color: #FFFFFF; font: inherit; font-weight: 800; cursor: pointer">Дізнатися</button>
+<p id="ward-msg" role="status" hidden style="flex: 1 1 100%; margin: 0; font-weight: 700; color: #8E2A20"></p>
+</form>
+<div id="ward-result" hidden style="background: #FFFDF8; color: #1F2A24; border-radius: 22px; padding: clamp(22px, 4vw, 36px); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 12px 40px rgba(0,0,0,0.3)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+<svg width="40" height="40" viewBox="-11 -11 22 22" aria-hidden="true"><use href="#star" fill="#E3B85C"></use></svg>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 700; color: #4F5650">Твій підопічний</span>
+<span id="ward-name" style="font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: clamp(24px, 3.4vw, 34px); color: #17402F"></span>
+</div>
+<span id="ward-tags" style="display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto"></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 17px; color: #C8431F">Вішліст</h3><p id="ward-wishlist" style="margin: 0; white-space: pre-line"></p></div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 17px; color: #C8431F">Що не дарувати</h3><p id="ward-nogift" style="margin: 0; white-space: pre-line"></p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 17px; color: #C8431F">Захоплення</h3><p id="ward-hobbies" style="margin: 0"></p></div>
+</div>
+</div>
+<div id="ward-delivery" hidden style="background: #FBF3E4; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; color: #17402F">Куди надіслати подарунок</h3>
+<p style="margin: 0"><b>Отримувач:</b> <span id="ward-recipient"></span></p>
+<p style="margin: 0"><b>Телефон:</b> <span id="ward-phone"></span></p>
+<p style="margin: 0"><b>Нова пошта:</b> <span id="ward-np"></span></p>
+</div>
+<p id="ward-note" style="margin: 0; padding: 14px 18px; border-radius: 14px; background: #157F5F; color: #FFFFFF; font-weight: 700"></p>
+<button type="button" data-click="wardHide" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border: 2px solid #17402F; border-radius: 999px; background: transparent; color: #17402F; font: inherit; font-weight: 800; cursor: pointer">Сховати</button>
+</div>
+</section>
+
 <section id="wishlist" style="max-width: 1120px; margin: 0 auto; padding: 96px 24px 0; display: flex; flex-direction: column; gap: 24px">
 <div style="display: flex; flex-direction: column; gap: 8px">
 <h2 style="margin: 0; font-size: clamp(28px, 4vw, 46px)">Мій вішліст</h2>
@@ -855,6 +892,56 @@ const CONFIG = {
     form.elements.name.focus();
   };
   renderRegWl();
+
+  /* --- Мій підопічний --- */
+  const wardForm = $('#ward-form');
+  const wardInput = $('#ward-code');
+  const wardMsg = $('#ward-msg');
+  const wardBtn = $('#ward-btn');
+  const savedCode = store.get('yasno-santa-code', '');
+  if (savedCode) wardInput.value = savedCode;
+  const wardSay = (text) => { wardMsg.textContent = text; wardMsg.hidden = !text; };
+  wardForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = wardInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    wardSay('');
+    if (code.length !== 6) { wardSay('Код складається з 6 латинських літер і цифр. Перевір, будь ласка.'); wardInput.focus(); return; }
+    if (!CONFIG.scriptUrl) { wardSay('Сервіс ще не підключено. Напиши організатору в Telegram.'); return; }
+    wardBtn.disabled = true; wardBtn.textContent = 'Шукаємо…';
+    let j = null;
+    try { j = await fetch(CONFIG.scriptUrl + '?code=' + encodeURIComponent(code)).then((r) => r.json()); } catch (err) { j = null; }
+    wardBtn.disabled = false; wardBtn.textContent = 'Дізнатися';
+    if (!j) { wardSay('Не вдалося з\'єднатися. Перевір інтернет і спробуй ще раз.'); return; }
+    if (!j.ok) {
+      wardSay(j.error === 'not_ready' ? 'Жеребкування ще не відбулося. Коди з\'являться 9–10 грудня.'
+        : j.error === 'no_ward' ? 'Для цього коду підопічного призначить організатор. Напиши йому в Telegram.'
+        : 'Такого коду немає. Перевір його або напиши організатору в Telegram.');
+      return;
+    }
+    store.set('yasno-santa-code', code);
+    const w = j.ward || {};
+    $('#ward-name').textContent = w.name || '';
+    const tags = $('#ward-tags'); tags.textContent = '';
+    [w.klass, w.format === 'Поштою' ? 'Подарунок поштою' : 'Цифровий подарунок'].filter(Boolean).forEach((x) => {
+      tags.appendChild(el('span', { style: 'padding: 6px 14px; border-radius: 999px; background: #17402F; color: #FFFFFF; font-weight: 700; font-size: 15px' }, x));
+    });
+    $('#ward-wishlist').textContent = w.wishlist || 'Підопічний не заповнив вішліст.';
+    $('#ward-nogift').textContent = w.nogift || 'Нічого не вказано.';
+    $('#ward-hobbies').textContent = w.hobbies || 'Нічого не вказано.';
+    const mail = w.format === 'Поштою';
+    $('#ward-delivery').hidden = !mail;
+    if (mail) {
+      $('#ward-recipient').textContent = w.recipient || '';
+      $('#ward-phone').textContent = w.recipientPhone || '';
+      $('#ward-np').textContent = [w.city, w.branch].filter(Boolean).join(', ');
+    }
+    $('#ward-note').textContent = mail
+      ? 'Тримай це в таємниці до 24 грудня! Надішли подарунок Новою поштою до 17 грудня й передай номер ТТН організатору.'
+      : 'Тримай це в таємниці до 24 грудня! Передай цифровий подарунок організатору до 19 грудня.';
+    $('#ward-result').hidden = false;
+    $('#ward-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  actions.wardHide = () => { $('#ward-result').hidden = true; wardInput.value = ''; store.set('yasno-santa-code', ''); };
 
   /* --- Кнопки з data-click --- */
   document.addEventListener('click', (e) => {
