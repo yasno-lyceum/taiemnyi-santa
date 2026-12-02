@@ -54,7 +54,12 @@ function doGet(e) {
   const code = String((e && e.parameter && e.parameter.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code) return json_(lookupWard_(code));
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
-  return json_({ ok: true, count: Math.max(0, sheet.getLastRow() - 1) });
+  const group = String((e && e.parameter && e.parameter.group) || '');
+  const n = sheet.getLastRow() - 1;
+  if (n < 1) return json_({ ok: true, count: 0 });
+  const rows = sheet.getRange(2, 2, n, 2).getDisplayValues(); // ім'я та клас
+  const count = rows.filter((r) => String(r[0]).trim() && (!group || bucket_(r[1]) === group)).length;
+  return json_({ ok: true, count: count });
 }
 
 function lookupWard_(code) {
@@ -110,9 +115,12 @@ function drawPairs() {
     if (ans !== ui.Button.YES) return;
   }
 
-  // Поштові учасники дарують поштовим, цифрові — цифровим.
+  // 9 клас і 10–11 класи грають окремо; поштові учасники дарують поштовим, цифрові — цифровим.
   const groups = {};
-  people.forEach((p) => { const g = String(p[4]).trim() || 'Інше'; (groups[g] = groups[g] || []).push(p); });
+  people.forEach((p) => {
+    const g = (bucket_(p[2]) === '9' ? '9 клас' : '10–11 класи') + ' · ' + (String(p[4]).trim() || 'Інше');
+    (groups[g] = groups[g] || []).push(p);
+  });
 
   const used = new Set();
   const newCode = () => {
@@ -133,14 +141,16 @@ function drawPairs() {
       // Одне велике коло: кожен дарує наступному, тож ніхто не випадає сам собі.
       const ward = list.length > 1 ? list[(i + 1) % list.length] : null;
       const code = newCode();
+      const fmt = String(santa[4]).trim();
       if (!ward) {
         lonely.push(santa[1] + ' (' + g + ')');
-        out.push([code, santa[1], santa[2], santa[3], 'ПОТРІБЕН РЕЗЕРВНИЙ САНТА', '', g, '', '', '', '', '', '', '', '']);
+        out.push([code, santa[1], santa[2], santa[3], 'ПОТРІБЕН РЕЗЕРВНИЙ САНТА', '', fmt, '', '', '', '', '', '', '', '']);
         return;
       }
-      const mail = g === 'Поштою';
+      const mail = fmt === 'Поштою';
+      const site = SITE_URL + (bucket_(santa[2]) === '9' ? '9/' : '');
       out.push([
-        code, santa[1], santa[2], santa[3], ward[1], ward[2], g, message_(santa[1], code, mail),
+        code, santa[1], santa[2], santa[3], ward[1], ward[2], fmt, message_(santa[1], code, mail, site),
         ward[9], ward[10], ward[11],
         mail ? ward[5] : '', mail ? ward[6] : '', mail ? ward[7] : '', mail ? ward[8] : ''
       ]);
@@ -163,10 +173,10 @@ function drawPairs() {
   ui.alert(msg);
 }
 
-function message_(santaName, code, mail) {
+function message_(santaName, code, mail, site) {
   return 'Добрий день! Дякуємо, що ' + santaName + ' бере участь у грі «Таємний Санта ЯСНО».\n'
     + 'Особистий код Санти: ' + code + '\n'
-    + 'Введіть його на сайті ' + SITE_URL + '#ward, щоб дізнатися, кому готувати подарунок.\n'
+    + 'Введіть його на сайті ' + site + '#ward, щоб дізнатися, кому готувати подарунок.\n'
     + (mail
       ? 'Подарунок потрібно надіслати Новою поштою до 17 грудня, а номер ТТН передати організатору.\n'
       : 'Цифровий подарунок потрібно передати організатору до 19 грудня.\n')
@@ -178,6 +188,7 @@ function clean_(v) {
   const t = String(v == null ? '' : v).trim().slice(0, 1000);
   return /^[=+\-@]/.test(t) ? "'" + t : t; // захист від формул у клітинках
 }
+function bucket_(klass) { return /^\s*9\b/.test(String(klass || '')) ? '9' : '10-11'; }
 function norm_(v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 function shuffle_(a) {
   for (let i = a.length - 1; i > 0; i--) {

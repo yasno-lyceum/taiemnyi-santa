@@ -555,7 +555,8 @@ const CONFIG = {
   partyTime: '',   // час свята 24 грудня, наприклад '18:00'; порожньо = «час уточнюється»
   meetUrl: '',     // посилання на Google Meet
   santaCount: 0,   // запасне число для лічильника, якщо таблиця недоступна
-  showWall: false  // true = показати «Стіну подяк» замість анонсу
+  showWall: false, // true = показати «Стіну подяк» замість анонсу
+  group: '10-11'   // група жеребкування: '10-11' або '9'
 };
 /* ============================================ */
 
@@ -632,7 +633,7 @@ const CONFIG = {
   setCount(CONFIG.santaCount);
   function loadCount() {
     if (!CONFIG.scriptUrl) return;
-    fetch(CONFIG.scriptUrl).then((r) => r.json()).then((j) => { if (j && typeof j.count === 'number') setCount(j.count); }).catch(() => {});
+    fetch(CONFIG.scriptUrl + '?group=' + encodeURIComponent(CONFIG.group)).then((r) => r.json()).then((j) => { if (j && typeof j.count === 'number') setCount(j.count); }).catch(() => {});
   }
   loadCount();
 
